@@ -14,11 +14,22 @@ jobs:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Instalar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
+
+      - name: Instalar dependências
+        run: npm install
+
+      - name: Sincronizar Capacitor
+        run: npx cap sync android
 
       - name: Preparar Gradle
         uses: gradle/actions/setup-gradle@v4
