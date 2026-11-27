@@ -1,0 +1,368 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090909">
+<title>K CALCULADORA</title>
+
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #090909;
+  color: white;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.app {
+  width: 100%;
+  max-width: 430px;
+  min-height: 100vh;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 0;
+}
+
+.logo {
+  font-size: 20px;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.logo span { color: #ff8500; }
+
+#historyBtn {
+  background: #202020;
+  border: 0;
+  color: white;
+  padding: 11px 15px;
+  border-radius: 12px;
+}
+
+.display {
+  margin-top: auto;
+  margin-bottom: 25px;
+  text-align: right;
+  overflow: hidden;
+}
+
+#expression {
+  color: #888;
+  font-size: 19px;
+  min-height: 28px;
+  overflow-wrap: anywhere;
+}
+
+#result {
+  font-size: clamp(42px, 12vw, 64px);
+  font-weight: 300;
+  overflow-wrap: anywhere;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  padding-bottom: 25px;
+}
+
+button.key {
+  border: 0;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  font-size: 25px;
+  color: white;
+  background: #202020;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button.key:active {
+  transform: scale(.94);
+  opacity: .75;
+}
+
+button.utility {
+  background: #383838;
+  color: #ff9a27;
+}
+
+button.operator,
+button.equals {
+  background: #ff8500;
+  color: #090909;
+  font-weight: bold;
+}
+
+button.zero {
+  grid-column: span 2;
+  aspect-ratio: auto;
+  border-radius: 50px;
+}
+
+.history {
+  display: none;
+  background: #171717;
+  border-radius: 18px;
+  padding: 18px;
+  margin-bottom: 15px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.history h3 {
+  color: #ff9500;
+  margin-bottom: 10px;
+}
+
+.history p {
+  color: #ccc;
+  padding: 7px 0;
+  border-bottom: 1px solid #333;
+  font-size: 14px;
+}
+
+footer {
+  text-align: center;
+  color: #666;
+  font-size: 11px;
+  padding-bottom: 5px;
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+<header>
+  <div class="logo">K <span>CALCULADORA</span></div>
+  <button id="historyBtn" onclick="toggleHistory()">Histórico</button>
+</header>
+
+<div class="history" id="history">
+  <h3>Últimos cálculos</h3>
+  <div id="historyList"></div>
+</div>
+
+<div class="display">
+  <div id="expression"></div>
+  <div id="result">0</div>
+</div>
+
+<div class="buttons">
+  <button class="key utility" onclick="clearAll()">AC</button>
+  <button class="key utility" onclick="backspace()">⌫</button>
+  <button class="key utility" onclick="percent()">%</button>
+  <button class="key operator" onclick="chooseOperator('÷')">÷</button>
+
+  <button class="key" onclick="digit('7')">7</button>
+  <button class="key" onclick="digit('8')">8</button>
+  <button class="key" onclick="digit('9')">9</button>
+  <button class="key operator" onclick="chooseOperator('×')">×</button>
+
+  <button class="key" onclick="digit('4')">4</button>
+  <button class="key" onclick="digit('5')">5</button>
+  <button class="key" onclick="digit('6')">6</button>
+  <button class="key operator" onclick="chooseOperator('-')">−</button>
+
+  <button class="key" onclick="digit('1')">1</button>
+  <button class="key" onclick="digit('2')">2</button>
+  <button class="key" onclick="digit('3')">3</button>
+  <button class="key operator" onclick="chooseOperator('+')">+</button>
+
+  <button class="key zero" onclick="digit('0')">0</button>
+  <button class="key" onclick="decimal()">.</button>
+  <button class="key equals" onclick="calculate()">=</button>
+</div>
+
+<footer>K CALCULADORA • VERSÃO 1.0</footer>
+</div>
+
+<script>
+let current = '0';
+let previous = null;
+let operator = null;
+let waiting = false;
+let expression = '';
+
+const resultEl = document.getElementById('result');
+const expressionEl = document.getElementById('expression');
+
+function format(value) {
+  if (!Number.isFinite(value)) return 'Erro';
+  return Number(value.toPrecision(12)).toString();
+}
+
+function update() {
+  resultEl.textContent = current;
+  expressionEl.textContent = expression;
+}
+
+function digit(n) {
+  if (current === 'Erro') clearAll();
+
+  if (waiting) {
+    current = n;
+    waiting = false;
+  } else if (current === '0') {
+    current = n;
+  } else if (current.length < 14) {
+    current += n;
+  }
+  update();
+}
+
+function decimal() {
+  if (waiting) {
+    current = '0.';
+    waiting = false;
+  } else if (!current.includes('.')) {
+    current += '.';
+  }
+  update();
+}
+
+function chooseOperator(op) {
+  if (current === 'Erro') return;
+
+  const value = Number(current);
+
+  if (operator && !waiting) {
+    const answer = operate(previous, value, operator);
+    if (!Number.isFinite(answer)) {
+      current = 'Erro';
+      operator = null;
+      previous = null;
+      expression = '';
+      update();
+      return;
+    }
+    current = format(answer);
+  }
+
+  previous = Number(current);
+  operator = op;
+  expression = current + ' ' + op;
+  waiting = true;
+  update();
+}
+
+function operate(a, b, op) {
+  if (op === '+') return a + b;
+  if (op === '-') return a - b;
+  if (op === '×') return a * b;
+  if (op === '÷') return b === 0 ? NaN : a / b;
+  return b;
+}
+
+function calculate() {
+  if (!operator || previous === null || current === 'Erro') return;
+
+  const a = previous;
+  const b = Number(current);
+  const op = operator;
+  const answer = operate(a, b, op);
+
+  expression = a + ' ' + op + ' ' + b + ' =';
+
+  if (!Number.isFinite(answer)) {
+    current = 'Erro';
+  } else {
+    current = format(answer);
+    saveHistory(expression + ' ' + current);
+  }
+
+  previous = null;
+  operator = null;
+  waiting = true;
+  update();
+}
+
+function percent() {
+  if (current === 'Erro') return;
+  current = format(Number(current) / 100);
+  update();
+}
+
+function clearAll() {
+  current = '0';
+  previous = null;
+  operator = null;
+  waiting = false;
+  expression = '';
+  update();
+}
+
+function backspace() {
+  if (waiting || current === 'Erro') {
+    current = '0';
+    waiting = false;
+  } else {
+    current = current.length > 1 ? current.slice(0, -1) : '0';
+    if (current === '-') current = '0';
+  }
+  update();
+}
+
+function saveHistory(item) {
+  let items = JSON.parse(localStorage.getItem('k-history') || '[]');
+  items.unshift(item);
+  items = items.slice(0, 20);
+  localStorage.setItem('k-history', JSON.stringify(items));
+  renderHistory();
+}
+
+function renderHistory() {
+  const items = JSON.parse(localStorage.getItem('k-history') || '[]');
+  document.getElementById('historyList').innerHTML =
+    items.map(item => '<p></p>').join('');
+
+  document.querySelectorAll('#historyList p').forEach((p, i) => {
+    p.textContent = items[i];
+  });
+}
+
+function toggleHistory() {
+  const box = document.getElementById('history');
+  box.style.display = box.style.display === 'block' ? 'none' : 'block';
+  renderHistory();
+}
+
+document.addEventListener('keydown', e => {
+  if (/^[0-9]$/.test(e.key)) digit(e.key);
+  else if (e.key === '.') decimal();
+  else if (e.key === '+') chooseOperator('+');
+  else if (e.key === '-') chooseOperator('-');
+  else if (e.key === '*') chooseOperator('×');
+  else if (e.key === '/') {
+    e.preventDefault();
+    chooseOperator('÷');
+  }
+  else if (e.key === 'Enter' || e.key === '=') calculate();
+  else if (e.key === 'Backspace') backspace();
+  else if (e.key === 'Escape') clearAll();
+});
+
+renderHistory();
+update();
+</script>
+</body>
+</html>
+
